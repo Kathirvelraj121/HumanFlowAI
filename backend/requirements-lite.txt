@@ -1,0 +1,22 @@
+# API without the ML stack — for MODEL_MODE=lite (CI, quick local dev).
+# ── Core API ──────────────────────────────────────────────
+fastapi>=0.115,<1.0
+uvicorn[standard]>=0.30
+gunicorn>=22.0
+pydantic>=2.7
+pydantic-settings>=2.3
+python-multipart>=0.0.9
+httpx>=0.27
+
+# ── Database ──────────────────────────────────────────────
+SQLAlchemy>=2.0.30
+psycopg[binary]>=3.1        # PostgreSQL driver (production)
+alembic>=1.13               # schema migrations
+
+# ── Files ─────────────────────────────────────────────────
+python-docx>=1.1
+pypdf>=4.2
+reportlab>=4.2
+
+# ── Testing ───
+pytest>=8.2

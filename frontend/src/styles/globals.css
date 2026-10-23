@@ -1,0 +1,176 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ── Design tokens ─────────────────────────────────────────────────────────
+   Paper white surfaces on a faint "mist" canvas; blue does the work, purple
+   is reserved for AI moments (scores, the humanize action, gradients). */
+:root {
+  --background: #f6f7fb;
+  --foreground: #0f172a;
+  --surface: #ffffff;
+  --surface-glass: rgb(255 255 255 / 0.72);
+  --muted: #f1f3f9;
+  --muted-foreground: #64748b;
+  --subtle-foreground: #94a3b8;
+  --border: #e6e8f0;
+  --ring: #2563eb;
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
+  --primary-soft: #eff4ff;
+  --primary-foreground: #ffffff;
+  --accent: #7c3aed;
+  --accent-soft: #f4effe;
+  --success: #059669;
+  --success-soft: #ecfdf5;
+  --warning: #d97706;
+  --warning-soft: #fffbeb;
+  --danger: #dc2626;
+  --danger-soft: #fef2f2;
+  --shadow-color: 222 47% 11%;
+}
+
+.dark {
+  --background: #0a0f1c;
+  --foreground: #e8ecf5;
+  --surface: #111827;
+  --surface-glass: rgb(17 24 39 / 0.72);
+  --muted: #1a2234;
+  --muted-foreground: #94a3b8;
+  --subtle-foreground: #64748b;
+  --border: #1f2a3d;
+  --ring: #60a5fa;
+  --primary: #3b82f6;
+  --primary-hover: #60a5fa;
+  --primary-soft: rgb(59 130 246 / 0.14);
+  --accent: #a78bfa;
+  --accent-soft: rgb(167 139 250 / 0.14);
+  --success: #34d399;
+  --success-soft: rgb(52 211 153 / 0.12);
+  --warning: #fbbf24;
+  --warning-soft: rgb(251 191 36 / 0.12);
+  --danger: #f87171;
+  --danger-soft: rgb(248 113 113 / 0.12);
+  --shadow-color: 0 0% 0%;
+}
+
+@theme inline {
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-glass: var(--surface-glass);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-subtle: var(--subtle-foreground);
+  --color-border: var(--border);
+  --color-ring: var(--ring);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+
+  /* Radius follows hierarchy: cards 20, panels inside cards 14, controls 12. */
+  --radius-card: 20px;
+  --radius-panel: 14px;
+  --radius-control: 12px;
+
+  --shadow-soft: 0 1px 2px hsl(var(--shadow-color) / 0.04), 0 8px 24px -12px hsl(var(--shadow-color) / 0.12);
+  --shadow-lift: 0 2px 4px hsl(var(--shadow-color) / 0.04), 0 18px 40px -16px hsl(var(--shadow-color) / 0.22);
+  --shadow-glow: 0 10px 30px -10px rgb(37 99 235 / 0.45);
+
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  @keyframes shimmer {
+    from { background-position: -400px 0; }
+    to { background-position: 400px 0; }
+  }
+}
+
+@layer base {
+  * { border-color: var(--border); }
+  html { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-feature-settings: "cv11", "ss01";
+    font-size: 14px;
+    line-height: 1.55;
+  }
+  h1, h2, h3, h4 { letter-spacing: -0.02em; text-wrap: balance; }
+  ::selection { background: rgb(37 99 235 / 0.18); }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  button { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+}
+
+@layer components {
+  /* Frosted surface used by the sidebar, top bar and floating panels. */
+  .glass {
+    background: var(--surface-glass);
+    backdrop-filter: saturate(180%) blur(18px);
+    -webkit-backdrop-filter: saturate(180%) blur(18px);
+  }
+  .text-gradient {
+    background: linear-gradient(100deg, var(--primary), var(--accent));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .bg-brand-gradient { background: linear-gradient(120deg, #2563eb 0%, #5b4ff0 55%, #7c3aed 100%); }
+  .tabular { font-variant-numeric: tabular-nums; }
+  .skeleton {
+    background: linear-gradient(90deg, var(--muted) 0px, color-mix(in srgb, var(--muted) 40%, var(--surface)) 80px, var(--muted) 160px);
+    background-size: 800px 100%;
+    animation: var(--animate-shimmer);
+  }
+  .scrollbar-thin { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+}
+
+/* ── TipTap editor ─────────────────────────────────────────────────────── */
+.hw-prose {
+  font-size: var(--editor-font-size, 16px);
+  line-height: 1.75;
+  color: var(--foreground);
+  outline: none;
+  min-height: 100%;
+  max-width: 72ch;
+}
+.hw-prose p { margin: 0 0 0.9em; }
+.hw-prose p:last-child { margin-bottom: 0; }
+.hw-prose h1, .hw-prose h2, .hw-prose h3 { font-weight: 650; margin: 1em 0 0.5em; line-height: 1.3; }
+.hw-prose h2 { font-size: 1.25em; }
+.hw-prose h3 { font-size: 1.1em; }
+.hw-prose ul, .hw-prose ol { padding-left: 1.4em; margin: 0 0 0.9em; }
+.hw-prose ul { list-style: disc; }
+.hw-prose ol { list-style: decimal; }
+.hw-prose blockquote { border-left: 3px solid var(--border); padding-left: 1em; color: var(--muted-foreground); }
+.hw-prose code { background: var(--muted); border-radius: 6px; padding: 0.1em 0.35em; font-size: 0.9em; }
+.hw-prose p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: var(--subtle-foreground);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+.reduce-motion *, .reduce-motion *::before, .reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}
+
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes popIn { from { opacity: 0; transform: translate(-50%, -48%) scale(0.97); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }

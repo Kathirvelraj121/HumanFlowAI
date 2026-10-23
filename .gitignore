@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+*.egg-info/
+
+# Env & secrets
+.env
+.env.*
+!.env.example
+
+# Databases
+*.db
+*.db-wal
+*.db-shm
+
+# Runtime data
+uploads/*
+exports/*
+logs/*
+backend/uploads/*
+backend/exports/*
+backend/logs/*
+!**/.gitkeep
+
+# Model weights
+models/**
+!models/README.md
+!models/**/.gitkeep
+
+# Node
+node_modules/
+frontend/dist/
+*.log
+.DS_Store
+.vscode/
+.idea/
