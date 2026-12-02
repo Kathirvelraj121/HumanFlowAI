@@ -6,21 +6,10 @@ import { queryKeys } from "@/hooks/queryKeys";
 
 const DEFAULTS = {
   theme: "light",
-  default_humanizer_mode: "standard",
-  default_paraphrase_mode: "standard",
   default_citation_style: "apa",
-  default_target_language: "spa_Latn",
   auto_save_history: true,
-  show_statistics: true,
   editor_font_size: 16,
   reduce_motion: false,
-  cloud_provider: "none",
-  groq_api_key: "",
-  groq_model: "llama-3.3-70b-versatile",
-  openai_api_key: "",
-  openai_model: "gpt-4o-mini",
-  gemini_api_key: "",
-  gemini_model: "gemini-2.0-flash",
 };
 
 const SettingsContext = createContext({ settings: DEFAULTS, update: () => {}, isLoading: true });

@@ -3,24 +3,33 @@ import { EmptyState } from "@/components/Common/EmptyState";
 import { ResultSkeleton } from "@/components/Loader/Loader";
 import { cn } from "@/utils/cn";
 
-/** Right pane of every tool: header with badges/actions, then loading, empty or result content. */
 export function ResultPanel({
   title = "Result", badge, actions, loading, loadingLabel, empty, emptyIcon, emptyTitle, emptyDescription,
   footer, children, className, bodyClassName,
 }) {
   return (
-    <section className={cn("flex h-[min(68vh,640px)] min-h-[420px] flex-col overflow-hidden rounded-[20px] border border-border bg-surface shadow-soft", className)} aria-label={title} aria-busy={loading}>
-      <div className="flex h-12 items-center justify-between gap-2 border-b border-border pl-5 pr-2.5">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <h2 className="text-[13.5px] font-semibold">{title}</h2>
-          {!loading && !empty && badge}
+    <section
+      className={cn("flex h-[min(68vh,640px)] min-h-[420px] flex-col overflow-hidden rounded border-[3px] border-[var(--ink)] bg-[var(--surface)] shadow-[var(--shadow-ink)]", className)}
+      aria-label={title} aria-busy={loading}
+    >
+      {/* Dark purple header bar */}
+      <div className="panel-header flex h-10 items-center justify-between gap-2 px-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <h2 className="text-[10px] font-black uppercase tracking-widest text-[#f5e6a3]">📜 {title}</h2>
+          {!loading && !empty && badge && (
+            <span className="rounded border border-[var(--gold)]/50 bg-[var(--gold)]/25 px-1.5 py-0.5 text-[9px] font-black uppercase text-[var(--gold)]">
+              {badge}
+            </span>
+          )}
         </div>
-        {!loading && !empty && <div className="flex items-center gap-0.5">{actions}</div>}
+        {!loading && !empty && <div className="flex items-center gap-1">{actions}</div>}
       </div>
+
+      {/* Body */}
       <div className={cn("scrollbar-thin min-h-0 flex-1 overflow-y-auto", bodyClassName)}>
         <AnimatePresence mode="wait" initial={false}>
           {loading ? (
-            <motion.div key="loading" className="px-6 py-5" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <motion.div key="loading" className="px-5 py-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
               <ResultSkeleton label={loadingLabel} />
             </motion.div>
           ) : empty ? (
@@ -34,7 +43,13 @@ export function ResultPanel({
           )}
         </AnimatePresence>
       </div>
-      {footer && !loading && !empty && <div className="flex items-center justify-between gap-3 border-t border-border px-5 py-3">{footer}</div>}
+
+      {/* Footer */}
+      {footer && !loading && !empty && (
+        <div className="flex items-center justify-between gap-3 border-t-2 border-[var(--border-light)] bg-[var(--muted)] px-3 py-2">
+          {footer}
+        </div>
+      )}
     </section>
   );
 }

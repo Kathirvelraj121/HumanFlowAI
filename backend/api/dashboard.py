@@ -23,16 +23,12 @@ def recent(limit: int = Query(6, ge=1, le=30), db: Session = Depends(get_db)):
 def _describe(doc) -> str:
     meta = doc.result_meta or {}
     verb = TOOL_VERBS.get(doc.tool, "Processed")
-    if doc.tool == "detector" and "ai_probability" in meta:
-        return f"{verb} {doc.word_count} words, {round(meta['ai_probability'] * 100)}% AI"
     if doc.tool == "grammar" and "score" in meta:
         return f"{verb} {doc.word_count} words, score {meta['score']}"
     if doc.tool == "translator" and "target" in meta:
         return f"{verb} {doc.word_count} words to {meta['target']}"
     if doc.tool == "citation":
         return f"{verb} a source in {(doc.options or {}).get('style', 'apa').upper()}"
-    if doc.tool == "humanizer" and meta.get("human_score_after") is not None:
-        return f"{verb} {doc.word_count} words, {round(meta['human_score_after'] * 100)}% human"
     return f"{verb} {doc.word_count} words"
 
 

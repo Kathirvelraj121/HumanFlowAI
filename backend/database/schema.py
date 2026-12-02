@@ -4,25 +4,12 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from config import get_settings
 from utils.preprocessing import normalize_text
 
 MAX_CHARS = get_settings().max_input_chars
-
-
-class TextInput(BaseModel):
-    text: str = Field(..., min_length=1, max_length=MAX_CHARS)
-    save: bool = Field(True, description="Store the result in history")
-
-    @field_validator("text")
-    @classmethod
-    def _clean(cls, v: str) -> str:
-        v = normalize_text(v)
-        if not v:
-            raise ValueError("Text must not be empty")
-        return v
 
 
 class TextStats(BaseModel):
@@ -34,110 +21,50 @@ class TextStats(BaseModel):
     avg_sentence_length: float
 
 
-class BaseResult(BaseModel):
-    document_id: str | None = None
-    engine: str = Field(..., description="'model' (Hugging Face) or 'lite' (built-in fallback)")
-    model: str
-    duration_ms: int
+# ── Writing tools ──────────────────────────────────────────────────────
+class WritingToolRequest(BaseModel):
+    text: str = Field(..., min_length=1, max_length=MAX_CHARS)
+    save: bool = True
+
+    @field_validator("text")
+    @classmethod
+    def _clean_text(cls, value: str) -> str:
+        value = normalize_text(value)
+        if not value:
+            raise ValueError("Text must not be empty")
+        return value
 
 
-# ── Humanizer ──────────────────────────────────────────────────────────────
-class HumanizeRequest(TextInput):
+class HumanizeRequest(WritingToolRequest):
     mode: Literal["standard", "academic", "casual", "formal", "creative", "simple"] = "standard"
-    strength: int = Field(2, ge=1, le=3, description="1 = light, 2 = balanced, 3 = aggressive")
-    preserve_keywords: list[str] = Field(default_factory=list, max_length=50)
+    strength: int = Field(2, ge=1, le=3)
+    pass_through: bool = False
+    bypass_sentences: list[str] = Field(default_factory=list, max_length=100)
+
+    @field_validator("bypass_sentences")
+    @classmethod
+    def _clean_bypass_sentences(cls, values: list[str]) -> list[str]:
+        return [normalize_text(value) for value in values if normalize_text(value)]
 
 
-class HumanizeResponse(BaseResult):
-    output: str
-    stats_before: TextStats
-    stats_after: TextStats
-    changes: int
-    human_score_before: float | None = None
-    human_score_after: float | None = None
-
-
-# ── Paraphraser ────────────────────────────────────────────────────────────
-class ParaphraseRequest(TextInput):
+class ParaphraseRequest(WritingToolRequest):
     mode: Literal["standard", "fluency", "formal", "creative", "shorten", "expand"] = "standard"
-    variations: int = Field(1, ge=1, le=3)
-    synonym_level: int = Field(50, ge=0, le=100)
 
 
-class ParaphraseResponse(BaseResult):
-    output: str
-    variations: list[str]
-    stats_before: TextStats
-    stats_after: TextStats
-
-
-# ── Grammar ────────────────────────────────────────────────────────────────
-class GrammarRequest(TextInput):
-    language: str = "en-US"
-
-
-class GrammarIssue(BaseModel):
-    offset: int
-    length: int
-    original: str
-    replacements: list[str]
-    message: str
-    category: Literal["grammar", "spelling", "punctuation", "style", "clarity"]
-    severity: Literal["low", "medium", "high"] = "medium"
-
-
-class GrammarResponse(BaseResult):
-    corrected: str
-    issues: list[GrammarIssue]
-    score: int
-    stats: TextStats
-
-
-# ── AI detector ────────────────────────────────────────────────────────────
-class SentenceScore(BaseModel):
-    text: str
-    ai_probability: float
-
-
-class DetectResponse(BaseResult):
-    ai_probability: float
-    human_probability: float
-    verdict: Literal["likely_ai", "mixed", "likely_human"]
-    confidence: Literal["low", "medium", "high"]
-    sentences: list[SentenceScore]
-    stats: TextStats
-
-
-# ── Summarizer ─────────────────────────────────────────────────────────────
-class SummarizeRequest(TextInput):
+class SummarizeRequest(WritingToolRequest):
     length: Literal["short", "medium", "long"] = "medium"
     format: Literal["paragraph", "bullets"] = "paragraph"
 
 
-class SummarizeResponse(BaseResult):
-    summary: str
-    bullets: list[str]
-    key_terms: list[str]
-    compression: float
+class WritingToolResponse(BaseModel):
+    document_id: str | None = None
+    output: str
     stats_before: TextStats
     stats_after: TextStats
-
-
-# ── Translator ─────────────────────────────────────────────────────────────
-class TranslateRequest(TextInput):
-    source_lang: str = Field("eng_Latn", description="NLLB FLORES-200 code")
-    target_lang: str = Field("spa_Latn", description="NLLB FLORES-200 code")
-
-
-class TranslateResponse(BaseResult):
-    translation: str
-    source_lang: str
-    target_lang: str
-
-
-class Language(BaseModel):
-    name: str
-    code: str
+    engine: str = "ollama"
+    human_score: float | None = Field(None, ge=0, le=100)
+    model: str
+    duration_ms: int
 
 
 # ── Citation ───────────────────────────────────────────────────────────────
@@ -180,6 +107,47 @@ class CitationFormatResponse(BaseModel):
     html: str = Field("", description="Citation with <i> italics for rich display")
     in_text: str
     all_styles: dict[str, str]
+
+
+class ReferenceSearchRequest(BaseModel):
+    text: str = Field(..., min_length=2, max_length=MAX_CHARS)
+    style: Literal["apa", "mla", "ieee", "chicago", "harvard"] = "apa"
+    reference_count: Literal[10, 15, 20, 25, 30] = 10
+    translate_to_english: bool = False
+    save: bool = True
+
+    @field_validator("text")
+    @classmethod
+    def _clean_reference_text(cls, value: str) -> str:
+        value = normalize_text(value)
+        if not value:
+            raise ValueError("Research text or topic must not be empty")
+        return value
+
+
+class ReferenceSearchItem(BaseModel):
+    title: str
+    citation: str
+    in_text: str
+    url: str = ""
+
+
+class ReferenceSearchResponse(BaseModel):
+    document_id: str | None = None
+    style: str
+    reference_count: Literal[10, 15, 20, 25, 30]
+    references: list[ReferenceSearchItem] = Field(..., min_length=1, max_length=30)
+    in_text_guidance: str
+    output: str
+    translation_warning: str | None = None
+    engine: str = "crossref"
+    duration_ms: int
+
+    @model_validator(mode="after")
+    def _match_requested_count(self) -> ReferenceSearchResponse:
+        if len(self.references) != self.reference_count:
+            raise ValueError("Reference list length must match reference_count")
+        return self
 
 
 # ── History / dashboard ────────────────────────────────────────────────────
@@ -246,7 +214,6 @@ class DashboardStats(BaseModel):
     words_this_week: int
     documents_this_week: int
     favorites: int
-    avg_human_score: float | None
     time_saved_minutes: int
     streak_days: int
     by_tool: list[ToolUsage]
@@ -265,36 +232,10 @@ class ActivityItem(BaseModel):
 # ── Settings / profile ─────────────────────────────────────────────────────
 class AppSettings(BaseModel):
     theme: Literal["light", "dark", "system"] = "light"
-    default_humanizer_mode: str = "standard"
-    default_paraphrase_mode: str = "standard"
     default_citation_style: str = "apa"
-    default_target_language: str = "spa_Latn"
     auto_save_history: bool = True
-    show_statistics: bool = True
     editor_font_size: int = Field(16, ge=12, le=24)
     reduce_motion: bool = False
-
-    # Cloud AI
-    cloud_provider: Literal["none", "groq", "openai", "gemini"] = "none"
-    groq_api_key: str = ""
-    groq_model: str = "llama-3.3-70b-versatile"
-    openai_api_key: str = ""
-    openai_model: str = "gpt-4o-mini"
-    gemini_api_key: str = ""
-    gemini_model: str = "gemini-2.0-flash"
-
-
-class TestCloudRequest(BaseModel):
-    provider: Literal["groq", "openai", "gemini"]
-    api_key: str
-    model: str | None = None
-
-
-class TestCloudResponse(BaseModel):
-    ok: bool
-    latency_ms: int = 0
-    message: str = ""
-
 
 class ProfileIn(BaseModel):
     name: str = Field(..., min_length=1, max_length=120)
@@ -327,24 +268,11 @@ class ExtractResponse(BaseModel):
     truncated: bool
 
 
-class ModelStatus(BaseModel):
-    key: str
-    name: str
-    feature: str
-    loaded: bool
-    available: bool
-    engine: str
-    error: str | None = None
-
-
 class HealthResponse(BaseModel):
     status: str
     version: str
     environment: str
-    model_mode: str
     database: str
-    device: str
-    models: list[ModelStatus]
 
 
 class ErrorBody(BaseModel):

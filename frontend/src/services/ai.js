@@ -1,19 +1,18 @@
 import { api, unwrap } from "./api";
 
-/** One function per backend endpoint. Pages call these through React Query. */
 export const aiService = {
   humanize: (body) => unwrap(api.post("/humanize", body)),
   paraphrase: (body) => unwrap(api.post("/paraphrase", body)),
-  grammar: (body) => unwrap(api.post("/grammar", body)),
-  detect: (body) => unwrap(api.post("/detect", body)),
   summarize: (body) => unwrap(api.post("/summarize", body)),
-  translate: (body) => unwrap(api.post("/translate", body)),
-  languages: () => unwrap(api.get("/translate/languages")),
 };
 
 export const citationService = {
   search: (q, rows = 8) => unwrap(api.get("/citation/search", { params: { q, rows } })),
   format: (body) => unwrap(api.post("/citation/format", body)),
+};
+
+export const referenceService = {
+  search: (body) => unwrap(api.post("/references/search", body)),
 };
 
 export const historyService = {
@@ -30,15 +29,13 @@ export const dashboardService = {
   activity: (limit = 8) => unwrap(api.get("/dashboard/activity", { params: { limit } })),
 };
 
-export const systemService = {
+export const healthService = {
   health: () => unwrap(api.get("/health")),
-  reloadModel: (key) => unwrap(api.post(`/models/${key}/reload`)),
 };
 
 export const settingsService = {
   get: () => unwrap(api.get("/settings")),
   save: (body) => unwrap(api.put("/settings", body)),
-  testCloud: (body) => unwrap(api.post("/settings/test-cloud", body)),
   getProfile: () => unwrap(api.get("/profile")),
   saveProfile: (body) => unwrap(api.put("/profile", body)),
 };

@@ -2,12 +2,12 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from database.connection import get_db
-from database.schema import HumanizeRequest, HumanizeResponse
-from services import humanizer_service
+from database.schema import HumanizeRequest, WritingToolResponse
+from services import ollama_writing
 
-router = APIRouter(prefix="/humanize", tags=["Humanizer"])
+router = APIRouter(tags=["Writing tools"])
 
 
-@router.post("", response_model=HumanizeResponse, summary="Rewrite text so it reads naturally")
+@router.post("/humanize", response_model=WritingToolResponse)
 def humanize(req: HumanizeRequest, db: Session = Depends(get_db)):
-    return humanizer_service.humanize(req, db)
+    return ollama_writing.humanize(req, db)

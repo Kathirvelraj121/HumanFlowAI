@@ -3,11 +3,11 @@ import { cn } from "@/utils/cn";
 
 export function Logo({ collapsed = false, className }) {
   return (
-    <div className={cn("flex items-center gap-2.5", className)}>
-      <img src={logo} alt="" className="size-8 shrink-0 rounded-[10px] shadow-glow" />
+    <div className={cn("flex items-center gap-2", className)}>
+      <img src={logo} alt="" className="size-6 shrink-0 rounded border-2 border-[var(--ink)] shadow-[var(--shadow-ink-sm)]" />
       {!collapsed && (
-        <span className="text-[15px] font-semibold tracking-[-0.02em] text-foreground">
-          HumanWrite <span className="text-muted-foreground font-medium">AI</span>
+        <span className="text-[12px] font-black uppercase tracking-widest text-[var(--foreground)]">
+          Human<span className="text-[var(--primary)]">Write</span>
         </span>
       )}
     </div>

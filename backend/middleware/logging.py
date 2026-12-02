@@ -33,7 +33,7 @@ def configure_logging() -> None:
         file_handler._humanwrite = True  # type: ignore[attr-defined]
         root.addHandler(console)
         root.addHandler(file_handler)
-    for noisy in ("httpx", "urllib3", "transformers", "filelock"):
+    for noisy in ("httpx", "urllib3"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
 
 
@@ -46,11 +46,11 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
             response = await call_next(request)
         except Exception:
             elapsed = (time.perf_counter() - start) * 1000
-            logger.exception("%s %s → 500 (%.0fms) id=%s", request.method, request.url.path, elapsed, request_id)
+            logger.exception("%s %s -> 500 (%.0fms) id=%s", request.method, request.url.path, elapsed, request_id)
             raise
         elapsed = (time.perf_counter() - start) * 1000
         response.headers["X-Request-ID"] = request_id
         response.headers["X-Response-Time"] = f"{elapsed:.0f}ms"
         level = logging.WARNING if response.status_code >= 400 else logging.INFO
-        logger.log(level, "%s %s → %s (%.0fms) id=%s", request.method, request.url.path, response.status_code, elapsed, request_id)
+        logger.log(level, "%s %s -> %s (%.0fms) id=%s", request.method, request.url.path, response.status_code, elapsed, request_id)
         return response

@@ -17,23 +17,5 @@ python-docx>=1.1
 pypdf>=4.2
 reportlab>=4.2
 
-# ── AI models (needed for MODEL_MODE=full) ────────────────
-torch>=2.3
-transformers>=4.56,<6
-sentencepiece>=0.2          # Pegasus, T5 and NLLB tokenizers
-protobuf>=4.25
-accelerate>=0.33
-# language-tool-python>=2.8 # optional: LANGUAGETOOL_MODE=local (requires Java 17+)
-
-# ── GGUF humanizer (cross-platform CPU, recommended) ──────
-# Pre-built wheels: pip install llama-cpp-python --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
-llama-cpp-python>=0.3
-
-# ── OptiQ / MLX humanizer (Apple Silicon macOS only) ──────
-# Uncomment if you are running on a Mac with Apple Silicon and using
-# the humanizer-12b-OptiQ-4bit model:
-# mlx-optiq
-# mlx-lm
-
 # ── Testing ───────────────────────────────────────────────
 pytest>=8.2

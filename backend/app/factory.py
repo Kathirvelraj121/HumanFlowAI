@@ -2,14 +2,12 @@
 from __future__ import annotations
 
 import logging
-import threading
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
-from ai_models import registry
 from api import api_router
 from config import get_settings
 from database.connection import init_db
@@ -24,11 +22,8 @@ logger = logging.getLogger("humanwrite")
 async def lifespan(app: FastAPI):
     settings = get_settings()
     init_db()
-    logger.info("%s v%s starting (%s, models=%s, db=%s)", settings.app_name, settings.app_version,
-                settings.environment, settings.model_mode, "sqlite" if settings.is_sqlite else "postgres")
-    if settings.model_mode == "full" and settings.preload_models:
-        # Load in the background so the server accepts traffic (and /health) immediately.
-        threading.Thread(target=registry.preload, name="model-preload", daemon=True).start()
+    logger.info("%s v%s starting (%s, db=%s)", settings.app_name, settings.app_version,
+                settings.environment, "sqlite" if settings.is_sqlite else "postgres")
     yield
     logger.info("Shutting down")
 
@@ -39,7 +34,7 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title=f"{settings.app_name} API",
         version=settings.app_version,
-        description="Humanize, paraphrase, grammar-check, detect, summarize, translate and cite.",
+        description="OpenAI writing tools, Crossref references, citation generation, document history, and file export.",
         docs_url=f"{settings.api_prefix}/docs",
         redoc_url=f"{settings.api_prefix}/redoc",
         openapi_url=f"{settings.api_prefix}/openapi.json",
@@ -78,4 +73,3 @@ def create_app() -> FastAPI:
         return RedirectResponse(url=f"{settings.api_prefix}/docs")
 
     return app
-

@@ -5,8 +5,7 @@ from sqlalchemy.orm import Session
 from database import crud
 from database.connection import get_db
 from database.models import Document
-from database.schema import AppSettings, ProfileIn, ProfileOut, TestCloudRequest, TestCloudResponse
-from services import cloud_service
+from database.schema import AppSettings, ProfileIn, ProfileOut
 
 router = APIRouter(tags=["Settings & Profile"])
 
@@ -19,12 +18,6 @@ def get_settings(db: Session = Depends(get_db)):
 @router.put("/settings", response_model=AppSettings)
 def put_settings(body: AppSettings, db: Session = Depends(get_db)):
     return crud.save_settings(db, body)
-
-
-@router.post("/settings/test-cloud", response_model=TestCloudResponse)
-def test_cloud_connection(body: TestCloudRequest):
-    ok, latency_ms, message = cloud_service.test_connection(body.provider, body.api_key, body.model)
-    return TestCloudResponse(ok=ok, latency_ms=latency_ms, message=message)
 
 
 def _profile_out(db: Session, profile) -> dict:

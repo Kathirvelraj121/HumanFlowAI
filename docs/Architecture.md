@@ -2,89 +2,79 @@
 
 ## Overview
 
-```
+```text
 Browser (React SPA)
-  │  Axios  /api/v1/*            (Vite proxy in dev, nginx in prod)
+  │  Axios /api/v1/* (Vite proxy in development)
   ▼
 FastAPI app (app/factory.py)
-  ├─ middleware: request-id logging → CORS → gzip → security headers → body limit → rate limit
-  ├─ api/*            thin routers: validate (Pydantic) → call service → return schema
-  ├─ services/*       business logic, one module per feature
-  │     ├─ model engine  ← ai_models registry (Hugging Face, lazy, per-model lock)
-  │     └─ lite engine   ← pure-Python algorithms (no ML dependencies)
-  ├─ database/*       SQLAlchemy 2 engine, ORM models, CRUD, Pydantic schemas
-  └─ utils/*          preprocessing (normalise, split, chunk), helpers, lexicons
+  ├─ middleware: request logging, CORS, gzip, security headers, body limits, rate limits
+  ├─ api/*       writing tools, citation, history, dashboard, files, settings/profile, health
+  ├─ services/*  Local Ollama writing pipeline, Crossref citation search and formatting, file operations
+  └─ database/*  SQLAlchemy engine, ORM models, CRUD and Pydantic schemas
 ```
 
-Routers are synchronous `def` functions, so FastAPI runs them in its thread pool. Model inference, which blocks,
-never stalls the event loop, and several requests can run at once.
+Writing tools run locally through Ollama using the configured model tag:
 
-## The model registry (`ai_models/__init__.py`)
+```text
+User Text
+    ↓
+Sentence Split
+    ↓
+Local LLM (Ollama)
+    ↓
+Grammar Check (Ollama)
+    ↓
+Human Score (Ollama, 0–100)
+    ↓
+Output
+```
 
-Each feature has a `ModelSpec` (key, HF repo setting, loader module). `registry.get(key)`:
+Generation remains a separate Ollama call; grammar correction and naturalness scoring share a constrained JSON response to reduce one additional sequential model call. Ollama keeps the model loaded for ten minutes between requests to reduce cold-start time. The score is returned in the API response but is not shown in the UI; it estimates perceived naturalness and is not an authorship or AI-detection result. No model API key is used. Citation generation and reference search use Crossref metadata; the reference tool does not require an API key.
 
-1. returns `None` when `MODEL_MODE=lite`, and the service then uses its lite engine;
-2. otherwise loads the model once, behind a per-model `threading.Lock` (double-checked), and caches it;
-3. if loading fails, records the error and returns `None` (when `ALLOW_FALLBACK=true`) or raises `ModelUnavailableError`, which becomes a 503.
+## Request flow
 
-`registry.require(key)` never falls back. The Translator uses it because there is no honest lite translation.
-`POST /models/{key}/reload` clears a recorded failure so the next request retries.
+FastAPI routers validate input with Pydantic schemas, then call service functions or database CRUD helpers. Ollama and Crossref calls use finite timeouts. Database access uses SQLAlchemy and supports SQLite for development and PostgreSQL for production.
 
-Loaders (`ai_models/<name>/__init__.py`) expose `load(repo)` and a small task-shaped API
-(`generate`, `paraphrase`, `correct`, `ai_probabilities`, `summarize`, `translate`). Devices resolve as
-cuda → mps → cpu, with bf16/fp16 on accelerators.
+Humanizer sentence bypass validates complete input sentences, substitutes protected placeholders during the model request, then restores the exact original sentence content. The whole-text pass-through option returns the input without calling Ollama. When every sentence is bypassed, the service also skips Ollama.
 
-## Feature pipelines
-
-| Feature | Model path | Lite path |
-|---|---|---|
-| Humanizer | GoHumanize Open Humanizer (Qwen3-4B) chat template with thinking disabled, tone + strength system prompt, per paragraph, temperature by strength, preamble stripping | Keyword guard → AI-phrase map (formal overrides for academic/formal) → wordiness → contractions on or off by tone → long-sentence splitting → casual openers |
-| Paraphraser | Pegasus per sentence, N candidates (beam or sampling), ranked by mode (shortest for *shorten*, etc.) | Stock-phrase map + seeded synonym swaps scaled by the slider |
-| Grammar | LanguageTool (if enabled) issues + T5 correction; T5 changes become issues via token diff | 15+ regex rules with exact offsets; second pass on the corrected text |
-| Detector | RoBERTa on ~300-word chunks (length-weighted) and on each sentence | Logistic score over burstiness, AI-phrase density, contractions, first person, word length, punctuation variety, type-token ratio |
-| Summarizer | BART per 600-word chunk, with a second pass when the merged result is still long | Frequency-scored sentences with a position bonus, top ratio kept in original order |
-| Translator | NLLB-200 per paragraph in ~180-word chunks, `forced_bos_token_id` for the target | — (503 with guidance) |
-| Citation | Crossref `/works` search or DOI lookup → five formatters (APA 7, MLA 9, IEEE, Chicago author-date, Harvard) and in-text citations | same |
-
-The Humanizer reports `human_score_before`/`after` using the detector service, so both tools share one scale.
+Saved documents preserve their original tool key, input/output, options, result metadata, and run metadata. Documents from retired tools remain readable in History and contribute to dashboard history aggregates.
 
 ## Data model
 
-```
+```text
 documents   id, tool, title, input_text, output_text, options(JSON), result_meta(JSON),
             word_count, engine, duration_ms, is_favorite, created_at, updated_at
-settings    key → JSON value        (theme, defaults, auto_save_history, …)
+settings    key → JSON value (theme, citation style, auto-save, display preferences)
 profile     single row: name, email, role, bio, avatar_color, words_goal
 ```
 
-Every tool run is a `Document` (unless `save=false` or auto-save is off). The dashboard aggregates are computed in
-Python over indexed columns, so they behave identically on SQLite and PostgreSQL. Datetimes are stored as
-UTC through a `TypeDecorator`, which papers over SQLite's lack of time zones.
+Every saved tool result is a `Document` unless `save=false` or auto-save is disabled. Dashboard aggregates are computed over indexed columns and bucketed in Python for SQLite/PostgreSQL compatibility. Datetimes are stored in UTC through a `TypeDecorator`.
 
-## Error contract
+## Errors and middleware
 
-Every error, whether validation, domain, HTTP or unhandled, returns:
+All errors use a consistent envelope:
 
 ```json
-{ "error": { "code": "model_unavailable", "message": "…", "details": {…}, "request_id": "a1b2c3d4e5f6" } }
+{ "error": { "code": "validation_error", "message": "…", "details": {…}, "request_id": "…" } }
 ```
 
-The frontend `ApiError` reads this envelope, so pages show one consistent toast. `X-Request-ID` links a UI error to its log line.
+`X-Request-ID` links a client error to its log line. Middleware handles request logging, CORS, gzip, security headers, request body limits, and rate limiting.
 
-## Frontend structure
+## Frontend
 
-- `layouts/DashboardLayout.jsx`: glass sidebar (collapsible, drawer on mobile), sticky top bar with ⌘K command menu, theme menu and server status
-- `components/Common/ToolLayout.jsx`: the shared tool shell: header, model notice, options strip, `InputPane` and `ResultPanel` side by side
-- `components/Editor`: TipTap editor that exposes plain text (paragraphs separated by blank lines) and handles import, paste, clear and ⌘↵
-- `services/api.js` (Axios + error normalisation) and `services/ai.js` (one function per endpoint)
-- `hooks/`: `useToolMutation` (React Query + toasts + cache invalidation), `useDraft` (router hand-off, `?doc=` reopen, localStorage drafts), `useHealth`, `useHotkey`, `useCopy`, `useFileImport`
-- `context/SettingsContext.jsx`: server-stored preferences with optimistic updates; applies theme, motion and font size
-- Pages are lazy-loaded; TipTap and Recharts are split into their own chunks.
+- `layouts/DashboardLayout.jsx`: responsive sidebar, top bar, command menu, theme menu, and API status
+- `pages/Humanizer`: Ollama rewrite controls and selected-sentence bypass
+- `pages/Paraphraser` and `pages/Summarizer`: Ollama text tools
+- `pages/Citation` and `pages/CrossrefReferences`: Crossref search, editable source details, formatted references and citation export
+- `pages/History`: search, favorites, edit title, read original/result, and export
+- `services/api.js` and `services/ai.js`: Axios transport plus endpoint clients
+- `context/SettingsContext.jsx`: server-stored preferences with optimistic updates
 
-Design tokens live in `styles/globals.css` as CSS variables with a `.dark` override, mapped into Tailwind 4 via `@theme inline`.
+Pages are lazy-loaded; charts and visualizations use Recharts.
 
 ## Scaling notes
 
-- **Workers:** each Gunicorn worker holds its own models in memory. With all models loaded that's about 14 GB of RAM per worker, so on one GPU host run a single worker with a thread pool, or split heavy models into their own service.
-- **Rate limiting** is in-memory per process; put Redis-backed limiting (or the reverse proxy) in front when scaling out.
-- **Exports** are written to `exports/` and swept after 24 h. Uploads are deleted immediately after text extraction.
+- Use PostgreSQL for multi-user or higher-volume deployments.
+- Rate limiting is in-memory per process; deploy a shared limiter or enforce limits at the reverse proxy when scaling.
+- Crossref availability/rate limits and local Ollama model capacity apply.
+- Exports are written to `exports/` and swept after 24 hours. Uploads are deleted after text extraction.

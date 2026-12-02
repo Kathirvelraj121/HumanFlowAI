@@ -2,12 +2,12 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from database.connection import get_db
-from database.schema import ParaphraseRequest, ParaphraseResponse
-from services import paraphrase_service
+from database.schema import ParaphraseRequest, WritingToolResponse
+from services import ollama_writing
 
-router = APIRouter(prefix="/paraphrase", tags=["Paraphraser"])
+router = APIRouter(tags=["Writing tools"])
 
 
-@router.post("", response_model=ParaphraseResponse, summary="Paraphrase text in one of six modes")
+@router.post("/paraphrase", response_model=WritingToolResponse)
 def paraphrase(req: ParaphraseRequest, db: Session = Depends(get_db)):
-    return paraphrase_service.paraphrase(req, db)
+    return ollama_writing.paraphrase(req, db)

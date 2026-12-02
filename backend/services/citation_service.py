@@ -12,7 +12,7 @@ from config import get_settings
 from database.schema import CitationFormatRequest, CitationSource
 from middleware.exception import ExternalServiceError, NotFoundError
 from services.base import persist
-from utils.constants import CITATION_STYLES, Tool
+from utils.constants import CITATION_STYLES
 
 _DOI_RE = re.compile(r"(10\.\d{4,9}/[^\s\"<>]+)", re.IGNORECASE)
 _MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August",
@@ -297,6 +297,16 @@ def _plain(s: str) -> str:
     return html.unescape(re.sub(r"<[^>]+>", "", s)).replace("  ", " ").strip()
 
 
+def render_reference(src: CitationSource, style: str, index: int = 1) -> dict[str, str]:
+    rendered = _FORMATTERS[style](src)
+    in_text = f"[{index}]" if style == "ieee" else _in_text(src, style)
+    return {
+        "citation": _plain(rendered),
+        "html": rendered,
+        "in_text": in_text,
+    }
+
+
 def format_citation(req: CitationFormatRequest, db: Session | None = None) -> dict:
     src = req.source
     if src.type == "website" and not src.accessed:
@@ -308,7 +318,7 @@ def format_citation(req: CitationFormatRequest, db: Session | None = None) -> di
         "in_text": _in_text(src, req.style), "all_styles": plain,
     }
     result["document_id"] = persist(
-        db, save=req.save, tool=Tool.CITATION, input_text=src.title, output_text=plain[req.style],
+        db, save=req.save, tool="citation", input_text=src.title, output_text=plain[req.style],
         options={"style": req.style}, meta={"source": src.model_dump(), "in_text": result["in_text"]},
         engine="crossref" if src.doi else "manual", duration_ms=0, title=src.title[:255],
     )

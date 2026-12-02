@@ -1,138 +1,116 @@
 # API reference
 
 Base URL: `http://localhost:8000/api/v1`. Interactive docs: `/api/v1/docs` (Swagger) and `/api/v1/redoc`.
-All bodies are JSON unless noted. Text fields accept up to `MAX_INPUT_CHARS` (20,000) characters.
-Every tool endpoint accepts `"save": false` to skip writing the result to history.
-
-Each tool response includes `engine` (`"model"` or `"lite"`), `model` (repo id or lite engine name), `duration_ms`
-and `document_id` (null when not saved).
+JSON request bodies are used unless noted. Text tool inputs are limited to `MAX_INPUT_CHARS` (20,000 characters).
 
 ## System
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/health` | Status, version, model mode, database, device and per-model status |
-| GET | `/models` | Per-model status only |
-| POST | `/models/{key}/reload` | Retry a model that failed to load (`humanizer`, `paraphrase`, `grammar`, `detector`, `summarizer`, `translator`) |
+| GET | `/health` | Service version, environment, and database status |
 
-## Humanizer: `POST /humanize`
+## Local Ollama writing tools
 
-```json
-{ "text": "In today's fast-paced world…", "mode": "casual", "strength": 2, "preserve_keywords": ["HumanWrite"] }
-```
-`mode`: `standard | academic | casual | formal | creative | simple`. `strength`: `1` light, `2` balanced, `3` strong.
+These endpoints use the local Ollama service configured by `OLLAMA_BASE_URL` and `OLLAMA_MODEL`. No model API key is required. Each request accepts `"save": false` to skip history. Output responses include `human_score`, a model-estimated naturalness score from 0 to 100; it is not shown in the UI and is not an authorship or AI-detection result.
+
+### Humanizer: `POST /humanize`
 
 ```json
-{ "output": "These days…", "changes": 31, "human_score_before": 0.05, "human_score_after": 0.62,
-  "stats_before": { "words": 68, "characters": 494, "sentences": 4, "paragraphs": 2, "reading_time": 0.3, "avg_sentence_length": 17 },
-  "stats_after": { … }, "engine": "model", "model": "gohumanize/gohumanize-open-humanizer", "duration_ms": 5120, "document_id": "…" }
+{ "text": "Draft text to rewrite.", "mode": "standard", "strength": 2, "bypass_sentences": ["Keep this sentence unchanged."], "pass_through": false }
 ```
 
-## Paraphraser: `POST /paraphrase`
+`mode`: `standard | academic | casual | formal | creative | simple`. `strength`: `1` light, `2` balanced, `3` strong. `bypass_sentences` must contain complete sentences from the input; those sentences are protected from rewriting. If all sentences are bypassed, no Ollama request is made. Set `pass_through` to `true` to return the input without rewriting and skip Ollama entirely.
+
+### Paraphraser: `POST /paraphrase`
 
 ```json
-{ "text": "…", "mode": "standard", "variations": 3, "synonym_level": 50 }
+{ "text": "Text to restate.", "mode": "standard" }
 ```
-`mode`: `standard | fluency | formal | creative | shorten | expand`. Returns `output`, `variations[]`, `stats_before` and `stats_after`.
 
-## Grammar: `POST /grammar`
+`mode`: `standard | fluency | formal | creative | shorten | expand`.
+
+### Summarizer: `POST /summarize`
 
 ```json
-{ "text": "i recieve alot of emails", "language": "en-US" }
+{ "text": "Long source text.", "length": "medium", "format": "bullets" }
 ```
-```json
-{ "corrected": "I receive a lot of emails.", "score": 58,
-  "issues": [ { "offset": 2, "length": 7, "original": "recieve", "replacements": ["receive"],
-                "message": "Possible spelling mistake: “recieve”.", "category": "spelling", "severity": "high" } ],
-  "stats": { … } }
-```
-`category`: `grammar | spelling | punctuation | style | clarity`. `offset`/`length` index into the submitted text.
 
-## AI Detector: `POST /detect`
+`length`: `short | medium | long`. `format`: `paragraph | bullets`.
 
-```json
-{ "text": "…" }
-```
-```json
-{ "ai_probability": 0.95, "human_probability": 0.05, "verdict": "likely_ai", "confidence": "medium",
-  "sentences": [ { "text": "…", "ai_probability": 0.91 } ], "stats": { … } }
-```
-`verdict`: `likely_ai` (≥ 0.65), `mixed`, `likely_human` (≤ 0.35).
-
-## Summarizer: `POST /summarize`
-
-```json
-{ "text": "…", "length": "medium", "format": "bullets" }
-```
-Returns `summary`, `bullets[]`, `key_terms[]`, `compression` (0–1, share of words removed), `stats_before` and `stats_after`.
-
-## Translator
-
-- `GET /translate/languages`: curated `[ { "name": "Spanish", "code": "spa_Latn" } ]` (any FLORES-200 code is accepted)
-- `POST /translate`
-
-```json
-{ "text": "Hello", "source_lang": "eng_Latn", "target_lang": "fra_Latn" }
-```
-Returns `translation`, `source_lang` and `target_lang`. Returns **503 `model_unavailable`** in lite mode.
+Each tool returns `output`, `stats_before`, `stats_after`, `engine`, `model`, `human_score`, `duration_ms`, and `document_id`. `human_score` is `null` when the request uses pass-through or all sentences are protected.
 
 ## Citation
 
-- `GET /citation/search?q=attention is all you need&rows=8`: Crossref search. A DOI or doi.org URL in `q` does an exact lookup.
-- `GET /citation/doi/{doi}`: one record
-- `POST /citation/format`
+- `GET /citation/search?q=attention is all you need&rows=8`: Crossref search. A DOI or doi.org URL in `q` performs an exact lookup.
+- `GET /citation/doi/{doi}`: look up one DOI.
+- `POST /citation/format`: format a source, returning all supported styles plus an in-text citation.
 
 ```json
-{ "style": "apa", "source": { "type": "journal", "title": "Deep learning", "year": 2015,
-  "authors": [ { "given": "Yann", "family": "LeCun" } ], "container": "Nature", "volume": "521", "issue": "7553",
-  "pages": "436–444", "doi": "10.1038/nature14539" } }
+{
+  "style": "apa",
+  "source": {
+    "type": "journal",
+    "title": "Deep learning",
+    "year": 2015,
+    "authors": [{ "given": "Yann", "family": "LeCun" }],
+    "container": "Nature",
+    "volume": "521",
+    "issue": "7553",
+    "pages": "436–444",
+    "doi": "10.1038/nature14539"
+  }
+}
 ```
+
+## Crossref references
+
+`POST /references/search` searches Crossref. It accepts research text, an abstract, or a topic, plus a citation style (`apa` by default), `reference_count` (`10` by default; allowed values: 10, 15, 20, 25, or 30), and `translate_to_english` (`false` by default). For inputs longer than 2,000 characters, only the first 2,000 characters are used as the search query. No API key is required; set `CROSSREF_MAILTO` optionally to identify requests. A successful response contains exactly the requested number of results formatted from Crossref metadata, followed by corresponding in-text citation guidance. If Crossref returns fewer usable scholarly results than requested, the endpoint reports an error instead of fabricating references. The previous `POST /google-references/search` path remains as a hidden compatibility alias.
+
 ```json
-{ "style": "apa", "citation": "LeCun, Y. (2015). Deep learning. Nature, 521(7553), 436–444. https://doi.org/10.1038/nature14539",
-  "html": "LeCun, Y. (2015). Deep learning. <i>Nature</i>, <i>521</i>(7553), 436–444. …",
-  "in_text": "(LeCun, 2015)", "all_styles": { "apa": "…", "mla": "…", "ieee": "…", "chicago": "…", "harvard": "…" } }
+{ "text": "Research topic, abstract, or paper text", "style": "apa", "reference_count": 15, "translate_to_english": true }
 ```
-`type`: `journal | book | website | conference | other`. `style`: `apa | mla | ieee | chicago | harvard`. All values in `html` are HTML-escaped.
+
+`type`: `journal | book | website | conference | other`. `style`: `apa | mla | ieee | chicago | harvard`. HTML output is escaped except for formatter-generated italics.
 
 ## Files
 
 - `POST /export`: `{ "content": "…", "title": "My doc", "format": "docx" }` → file download (`txt | md | docx | pdf`)
-- `POST /files/extract`: multipart `file` (.txt, .md, .docx, .pdf, ≤ 10 MB) → `{ filename, text, stats, truncated }`
+- `POST /files/extract`: multipart `file` (.txt, .md, .docx, .pdf, up to 10 MB) → `{ filename, text, stats, truncated }`
 
 ## History
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/history?page=1&page_size=20&tool=grammar&search=climate&favorites=true` | Paginated summaries |
-| GET | `/history/{id}` | Full document |
+| GET | `/history?page=1&page_size=20&tool=humanizer&search=climate&favorites=true` | Paginated summaries; omitting `tool` includes all history |
+| GET | `/history/{id}` | Full saved document, including its original tool metadata |
 | PATCH | `/history/{id}` | `{ "title"?, "output_text"?, "is_favorite"? }` |
-| DELETE | `/history/{id}` | 204 |
-| DELETE | `/history` | Delete all → `{ "deleted": n }` |
+| DELETE | `/history/{id}` | Delete one document (204) |
+| DELETE | `/history` | Delete all documents → `{ "deleted": n }` |
 
 ## Dashboard
 
-- `GET /dashboard/stats?days=14`: totals, words this week, average human score, time saved, streak, `by_tool[]`, `daily[]`
-- `GET /dashboard/recent?limit=6`: latest document summaries
-- `GET /dashboard/activity?limit=10`: feed items with a human-readable `description`
+- `GET /dashboard/stats?days=14`: document and word totals, favorites, time saved, streak, per-tool history, and daily activity
+- `GET /dashboard/recent?limit=6`: latest saved documents
+- `GET /dashboard/activity?limit=10`: activity feed with readable descriptions
 
-## Settings & profile
+## Settings and profile
 
-- `GET /settings`, `PUT /settings`: `{ theme, default_humanizer_mode, default_paraphrase_mode, default_citation_style, default_target_language, auto_save_history, show_statistics, editor_font_size, reduce_motion }`
-- `GET /profile`, `PUT /profile`: `{ name, email, role, bio, avatar_color, words_goal }`; the response adds `created_at`, `words_this_month` and `documents_total`
+- `GET /settings`, `PUT /settings`: `{ theme, default_citation_style, auto_save_history, editor_font_size, reduce_motion }`
+- `GET /profile`, `PUT /profile`: `{ name, email, role, bio, avatar_color, words_goal }`; the response adds `created_at`, `words_this_month`, and `documents_total`
 
 ## Errors
 
 ```json
-{ "error": { "code": "validation_error", "message": "text: Value error, Text must not be empty", "details": [ … ], "request_id": "…" } }
+{ "error": { "code": "validation_error", "message": "…", "details": [ … ], "request_id": "…" } }
 ```
 
 | Status | `code` |
 |---|---|
-| 400 | `bad_request`, `same_language`, `unsupported_language`, `unsupported_file`, `extraction_failed`, `empty_file` |
+| 400 | `bad_request`, `unsupported_file`, `extraction_failed`, `empty_file` |
 | 404 | `not_found` |
 | 413 | `payload_too_large` |
 | 422 | `validation_error` |
 | 429 | `rate_limited` (with `Retry-After`) |
-| 502 | `external_service_error` (Crossref or LanguageTool unreachable) |
-| 503 | `model_unavailable` |
+| 502 | `external_service_error` (Ollama or Crossref unavailable) |
+| 503 | `model_unavailable` (Ollama model unavailable) |
 | 500 | `internal_error` |

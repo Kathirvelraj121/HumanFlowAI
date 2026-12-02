@@ -1,5 +1,5 @@
 /**
- * Word-level diff (LCS) used to highlight what a rewrite changed.
+ * Word-level diff (LCS) used to highlight which words a rewrite changed.
  * Returns the tokens of `after`, each marked `changed` or not. Whitespace is kept
  * as its own token so the text renders exactly. Bails out (no highlights) on
  * very large inputs to keep the UI responsive.
@@ -7,6 +7,7 @@
 const tokenize = (s) => s.match(/\s+|[^\s]+/g) || [];
 const norm = (t) => t.toLowerCase().replace(/[^\p{L}\p{N}']/gu, "");
 
+/** Word-level LCS; result tokens indicate which words changed. */
 export function diffWords(before = "", after = "", maxCells = 3_000_000) {
   const a = tokenize(before).filter((t) => t.trim());
   const bAll = tokenize(after);

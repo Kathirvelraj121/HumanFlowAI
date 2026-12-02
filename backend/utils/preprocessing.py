@@ -9,7 +9,7 @@ _ABBREVIATIONS = {
     "fig", "no", "vol", "inc", "ltd", "co", "jan", "feb", "mar", "apr", "jun",
     "jul", "aug", "sep", "sept", "oct", "nov", "dec", "al",
 }
-_SENT_BOUNDARY = re.compile(r"(?<=[.!?…])[\"')\]]*\s+(?=[\"'(\[]?[A-Z0-9])")
+_SENT_BOUNDARY = re.compile(r"(?<=[.!?…])[\"')\]]*\s+(?=[\"'(\[]?[A-Za-z0-9])")
 
 
 def normalize_text(text: str) -> str:

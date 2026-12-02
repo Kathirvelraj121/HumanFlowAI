@@ -18,7 +18,7 @@ export class ApiError extends Error {
 
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || "/api/v1",
-  timeout: 600_000, // large 4B models on CPU can take 4-5 minutes
+  timeout: 1_800_000, // Ollama generation, grammar checking, and scoring are sequential
   headers: { "Content-Type": "application/json" },
 });
 

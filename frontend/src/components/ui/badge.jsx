@@ -2,17 +2,17 @@ import { cva } from "class-variance-authority";
 import { cn } from "@/utils/cn";
 
 const badgeVariants = cva(
-  "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap [&_svg]:size-3",
+  "inline-flex items-center gap-1 rounded border-2 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wide whitespace-nowrap [&_svg]:size-3",
   {
     variants: {
       variant: {
-        default: "bg-primary-soft text-primary",
-        accent: "bg-accent-soft text-accent",
-        success: "bg-success-soft text-success",
-        warning: "bg-warning-soft text-warning",
-        danger: "bg-danger-soft text-danger",
-        muted: "bg-muted text-muted-foreground",
-        outline: "border border-border text-muted-foreground",
+        default:  "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]",
+        accent:   "border-[var(--accent)]  bg-[var(--accent-soft)]  text-[var(--accent)]",
+        success:  "border-[var(--success)] bg-[var(--success-soft)] text-[var(--success)]",
+        warning:  "border-[var(--warning)] bg-[var(--warning-soft)] text-[var(--warning)]",
+        danger:   "border-[var(--danger)]  bg-[var(--danger-soft)]  text-[var(--danger)]",
+        muted:    "border-[var(--border-light)] bg-[var(--muted)] text-[var(--muted-foreground)]",
+        outline:  "border-2 border-[var(--ink)] bg-[var(--surface)] text-[var(--muted-foreground)] shadow-[var(--shadow-ink-sm)]",
       },
     },
     defaultVariants: { variant: "default" },

@@ -101,7 +101,7 @@ def recent_documents(db: Session, limit: int = 6) -> list[Document]:
 # ── Dashboard aggregates ───────────────────────────────────────────────────
 # Rough manual-editing time a tool replaces, in minutes per 100 words.
 _MINUTES_SAVED_PER_100_WORDS = {
-    "humanizer": 6, "paraphraser": 5, "grammar": 3, "detector": 1,
+    "humanizer": 6, "paraphraser": 5, "grammar": 3,
     "summarizer": 4, "translator": 8, "citation": 3,
 }
 
@@ -156,28 +156,17 @@ def dashboard_stats(db: Session, days: int = 14) -> dict:
         streak += 1
         cursor -= timedelta(days=1)
 
-    # Average human score from humanizer / detector runs.
-    scores = []
-    for tool, meta in db.execute(
-        select(Document.tool, Document.result_meta).where(Document.tool.in_(["humanizer", "detector"])).limit(500)
-    ).all():
-        if tool == "humanizer" and meta.get("human_score_after") is not None:
-            scores.append(meta["human_score_after"])
-        elif tool == "detector" and meta.get("human_probability") is not None:
-            scores.append(meta["human_probability"])
-
     return {
         "total_documents": total_documents,
         "total_words": int(total_words),
         "words_this_week": int(week_rows[1]),
         "documents_this_week": int(week_rows[0]),
         "favorites": favorites,
-        "avg_human_score": round(sum(scores) / len(scores), 3) if scores else None,
         "time_saved_minutes": int(time_saved),
         "streak_days": streak,
         "by_tool": [
             {"tool": t, "label": TOOL_LABELS.get(t, t.title()), "count": by_tool.get(t, (0, 0))[0], "words": int(by_tool.get(t, (0, 0))[1])}
-            for t in TOOL_LABELS
+            for t in TOOL_LABELS if by_tool.get(t, (0, 0))[0]
         ],
         "daily": daily,
     }

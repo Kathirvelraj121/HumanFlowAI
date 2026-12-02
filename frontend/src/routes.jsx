@@ -2,14 +2,11 @@ import { lazy } from "react";
 import { createBrowserRouter, Navigate } from "react-router";
 import DashboardLayout from "@/layouts/DashboardLayout";
 
-// Each page is its own chunk, so the editor and charts load only where needed.
+const Citation = lazy(() => import("@/pages/Citation"));
+const CrossrefReferences = lazy(() => import("@/pages/CrossrefReferences"));
 const Humanizer = lazy(() => import("@/pages/Humanizer"));
 const Paraphraser = lazy(() => import("@/pages/Paraphraser"));
-const Grammar = lazy(() => import("@/pages/Grammar"));
-const AIDetector = lazy(() => import("@/pages/AIDetector"));
 const Summarizer = lazy(() => import("@/pages/Summarizer"));
-const Translator = lazy(() => import("@/pages/Translator"));
-const Citation = lazy(() => import("@/pages/Citation"));
 const NotFound = lazy(() => import("@/pages/NotFound"));
 
 export const router = createBrowserRouter([
@@ -17,13 +14,15 @@ export const router = createBrowserRouter([
     element: <DashboardLayout />,
     children: [
       { index: true, element: <Navigate to="/humanizer" replace /> },
+      { path: "dashboard", element: <Navigate to="/humanizer" replace /> },
+      { path: "citation", element: <Citation /> },
+      { path: "references", element: <CrossrefReferences /> },
+      { path: "google-references", element: <Navigate to="/references" replace /> },
       { path: "humanizer", element: <Humanizer /> },
       { path: "paraphraser", element: <Paraphraser /> },
-      { path: "grammar", element: <Grammar /> },
-      { path: "ai-detector", element: <AIDetector /> },
+      { path: "paraphrase", element: <Navigate to="/paraphraser" replace /> },
       { path: "summarizer", element: <Summarizer /> },
-      { path: "translator", element: <Translator /> },
-      { path: "citation", element: <Citation /> },
+      { path: "summarize", element: <Navigate to="/summarizer" replace /> },
       { path: "*", element: <NotFound /> },
     ],
   },
