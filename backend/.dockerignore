@@ -1,0 +1,8 @@
+__pycache__
+*.db*
+.env
+uploads/*
+exports/*
+logs/*
+tests
+.pytest_cache

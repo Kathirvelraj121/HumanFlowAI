@@ -1,0 +1,2 @@
+# Convenience entry point: installs the backend with the full AI stack.
+-r backend/requirements.txt
