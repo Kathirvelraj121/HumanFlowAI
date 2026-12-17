@@ -1,6 +1,6 @@
 # HumanWrite AI
 
-A writing workspace with local Ollama-powered Humanizer, Paraphraser, and Summarizer, a Citation Generator, and Crossref-backed academic reference search. The Humanizer can leave selected complete sentences unchanged; grammar checking runs within the local writing pipeline.
+A writing workspace with NVIDIA NIM API-powered Humanizer, Paraphraser, and Summarizer, a Citation Generator, and Crossref-backed academic reference search. The Humanizer can leave selected complete sentences unchanged; grammar checking runs within the writing pipeline.
 
 The workspace also includes history, dashboard statistics, profile/settings, file extraction, and document export. Existing history from retired tools remains readable.
 
@@ -14,12 +14,17 @@ The workspace also includes history, dashboard statistics, profile/settings, fil
 ```bash
 # Backend
 cd backend
+# If .venv is already active, run "deactivate" before recreating it.
 python -m venv .venv
-# Windows: .venv\Scripts\activate
+# Windows PowerShell:
+.venv\Scripts\Activate.ps1
+# macOS/Linux:
+# source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
-# Install and start Ollama, then run `ollama pull llama3.2:latest`.
-uvicorn main:app --reload --port 8000
+# Set NVIDIA_API_KEY (and optionally NVIDIA_MODEL / NVIDIA_BASE_URL) in backend/.env.
+uvicorn main:app --port 8000
+# Optional: add --reload for development on platforms where it is supported.
 
 # Frontend (new terminal)
 cd frontend
@@ -27,7 +32,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. API documentation is at http://localhost:8000/api/v1/docs. Writing uses the local Ollama service at `http://127.0.0.1:11434` with `llama3.2:latest` (Llama 3.2 3B Instruct, Q4_K_M) by default; configure `OLLAMA_BASE_URL` and `OLLAMA_MODEL` in `backend/.env`. The Humanizer combines rewriting, grammar correction, and scoring into one model request. Actual response times depend on hardware and input length. No model API key is required. Crossref reference search requires no API key; results are based on Crossref metadata. Set `CROSSREF_MAILTO` to identify Crossref requests.
+Open http://localhost:5173. API documentation is at http://localhost:8000/api/v1/docs. Writing tools call the NVIDIA NIM API (`https://integrate.api.nvidia.com/v1` with `qwen/qwen4-35b-a3b` by default) authenticated via `NVIDIA_API_KEY` in `backend/.env`. The Humanizer combines rewriting, grammar correction, and scoring into one model request. Crossref reference search requires no API key; results are based on Crossref metadata. Set `CROSSREF_MAILTO` to identify Crossref requests.
 
 For production, build the backend with `backend/Dockerfile` and serve the frontend static build through your preferred web server or reverse proxy.
 
@@ -39,7 +44,7 @@ HumanWriteAI/
 ├── backend/
 │   ├── app/           FastAPI app factory
 │   ├── api/           Writing tools, citation, history, dashboard, files, settings and health
-│   ├── services/      Ollama text transformations, Crossref citations and file operations
+│   ├── services/      NVIDIA NIM API text transformations, Crossref citations and file operations
 │   ├── database/      Engine/session, ORM models, schemas and CRUD
 │   ├── middleware/    Logging, error envelope, request limits, rate limits and security headers
 │   └── tests/         API and configuration tests

@@ -9,7 +9,7 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), tailwindcss()],
     resolve: { alias: { "@": path.resolve(import.meta.dirname, "src") } },
     server: {
-      host: "0.0.0.0",
+      host: "127.0.0.1",
       port: 5173,
       proxy: {
         // In development the UI calls /api/v1/... and Vite forwards it to FastAPI.

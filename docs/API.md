@@ -9,9 +9,9 @@ JSON request bodies are used unless noted. Text tool inputs are limited to `MAX_
 |---|---|---|
 | GET | `/health` | Service version, environment, and database status |
 
-## Local Ollama writing tools
+## NVIDIA NIM API writing tools
 
-These endpoints use the local Ollama service configured by `OLLAMA_BASE_URL` and `OLLAMA_MODEL`. No model API key is required. Each request accepts `"save": false` to skip history. Output responses include `human_score`, a model-estimated naturalness score from 0 to 100; it is not shown in the UI and is not an authorship or AI-detection result.
+These endpoints call the NVIDIA NIM OpenAI-compatible chat completions API configured by `NVIDIA_BASE_URL` (default `https://integrate.api.nvidia.com/v1`), `NVIDIA_API_KEY`, and `NVIDIA_MODEL` (default `qwen/qwen4-35b-a3b`), sending `Authorization: Bearer <NVIDIA_API_KEY>`. Each request accepts `"save": false` to skip history. Output responses include `human_score`, a model-estimated naturalness score from 0 to 100; it is not shown in the UI and is not an authorship or AI-detection result.
 
 ### Humanizer: `POST /humanize`
 
@@ -19,7 +19,7 @@ These endpoints use the local Ollama service configured by `OLLAMA_BASE_URL` and
 { "text": "Draft text to rewrite.", "mode": "standard", "strength": 2, "bypass_sentences": ["Keep this sentence unchanged."], "pass_through": false }
 ```
 
-`mode`: `standard | academic | casual | formal | creative | simple`. `strength`: `1` light, `2` balanced, `3` strong. `bypass_sentences` must contain complete sentences from the input; those sentences are protected from rewriting. If all sentences are bypassed, no Ollama request is made. Set `pass_through` to `true` to return the input without rewriting and skip Ollama entirely.
+`mode`: `standard | academic | casual | formal | creative | simple`. `strength`: `1` light, `2` balanced, `3` strong. `bypass_sentences` must contain complete sentences from the input; those sentences are protected from rewriting. If all sentences are bypassed, no NVIDIA API request is made. Set `pass_through` to `true` to return the input without rewriting and skip NVIDIA entirely.
 
 ### Paraphraser: `POST /paraphrase`
 
@@ -111,6 +111,6 @@ Each tool returns `output`, `stats_before`, `stats_after`, `engine`, `model`, `h
 | 413 | `payload_too_large` |
 | 422 | `validation_error` |
 | 429 | `rate_limited` (with `Retry-After`) |
-| 502 | `external_service_error` (Ollama or Crossref unavailable) |
-| 503 | `model_unavailable` (Ollama model unavailable) |
+| 502 | `external_service_error` (NVIDIA API or Crossref unavailable) |
+| 503 | `model_unavailable` (NVIDIA API key missing/invalid or model unavailable) |
 | 500 | `internal_error` |

@@ -128,7 +128,7 @@ export default function Login() {
               <ul className="space-y-2.5 border-t border-white/10 pt-5 font-mono text-[11px] text-zinc-400">
                 <li className="flex items-center gap-2.5">
                   <Cpu className="size-3.5 text-amber-400" />
-                  <span>Local Ollama Llama 3.2 pipeline</span>
+                  <span>NVIDIA NIM API pipeline</span>
                 </li>
                 <li className="flex items-center gap-2.5">
                   <ShieldCheck className="size-3.5 text-sky-400" />

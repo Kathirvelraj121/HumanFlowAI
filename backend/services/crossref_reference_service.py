@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from database.schema import CitationSource, ReferenceSearchRequest
 from middleware.exception import ExternalServiceError, ModelUnavailableError
-from services import citation_service, ollama_writing
+from services import citation_service, nvidia_writing
 from services.base import persist
 
 _MAX_QUERY_CHARS = 2000
@@ -22,6 +22,26 @@ def _needs_english_translation(value: str) -> bool:
         character.isalpha() and not unicodedata.name(character, "").startswith("LATIN")
         for character in value
     )
+
+
+def _parse_json_object(raw: str) -> dict:
+    candidate = raw.strip()
+    if candidate.startswith("```"):
+        lines = candidate.splitlines()
+        if lines and lines[0].startswith("```"):
+            lines = lines[1:]
+        if lines and lines[-1].strip() == "```":
+            lines = lines[:-1]
+        candidate = "\n".join(lines).strip()
+    try:
+        parsed = json.loads(candidate)
+    except json.JSONDecodeError:
+        start = candidate.find("{")
+        end = candidate.rfind("}")
+        if start < 0 or end <= start:
+            raise
+        parsed = json.loads(candidate[start : end + 1])
+    return parsed
 
 
 def _english_translations(sources: list[CitationSource]) -> dict[int, dict[str, str]]:
@@ -37,30 +57,31 @@ def _english_translations(sources: list[CitationSource]) -> dict[int, dict[str, 
     if not fields:
         return {}
 
-    translated = ollama_writing._complete(
+    translated = nvidia_writing._complete(
         "Translate each supplied scholarly metadata field into English. "
         "Return only a JSON object with the same numeric keys and field names, "
         "and a string translation for every field. Do not add, omit, or change keys. "
         "Preserve names, numbers, and meaning.",
         json.dumps(fields, ensure_ascii=False),
+        json_mode=True,
     )
     try:
-        result = json.loads(translated)
+        result = _parse_json_object(translated)
     except json.JSONDecodeError as exc:
         raise ExternalServiceError("Could not translate Crossref metadata into English. Please try again.") from exc
 
     if not isinstance(result, dict):
-        raise ExternalServiceError("Ollama returned invalid English translations for Crossref metadata.")
+        raise ExternalServiceError("NVIDIA API returned invalid English translations for Crossref metadata.")
     validated: dict[int, dict[str, str]] = {}
     for index, source_fields in fields.items():
         translated_fields = result.get(index)
         if not isinstance(translated_fields, dict):
-            raise ExternalServiceError("Ollama returned incomplete English translations for Crossref metadata.")
+            raise ExternalServiceError("NVIDIA API returned incomplete English translations for Crossref metadata.")
         validated[int(index)] = {}
         for field in source_fields:
             translation = translated_fields.get(field)
             if not isinstance(translation, str) or not translation.strip():
-                raise ExternalServiceError("Ollama returned incomplete English translations for Crossref metadata.")
+                raise ExternalServiceError("NVIDIA API returned incomplete English translations for Crossref metadata.")
             validated[int(index)][field] = translation.strip()
     return validated
 
@@ -121,20 +142,26 @@ def search_references(req: ReferenceSearchRequest, db: Session | None = None) ->
             translations = _english_translations(
                 [reference["source"] for reference in references]
             )
-        except (ExternalServiceError, ModelUnavailableError) as exc:
+        except ModelUnavailableError:
+            translation_warning = (
+                "The NVIDIA API is unavailable for translation. "
+                "References are shown with their original metadata; check NVIDIA_API_KEY and NVIDIA_MODEL and try again."
+            )
+        except ExternalServiceError as exc:
             if not any(
                 marker in exc.message.casefold()
                 for marker in (
-                    "could not reach ollama",
-                    "ollama did not respond",
-                    "ollama returned http",
-                    "ollama model",
+                    "could not reach nvidia",
+                    "nvidia api did not respond",
+                    "nvidia api returned http",
+                    "nvidia api rate limit",
+                    "nvidia model",
                 )
             ):
                 raise
             translation_warning = (
-                "The local Ollama service is unavailable for translation. "
-                "References are shown with their original metadata; check Ollama and try again."
+                "The NVIDIA API is unavailable for translation. "
+                "References are shown with their original metadata; check NVIDIA_API_KEY and try again."
             )
     for index, reference in enumerate(references):
         source = reference.pop("source")

@@ -42,7 +42,7 @@ const FLAGSHIP_SLIDES = [
     leftCallout:
       "Lock complete sentences untouched while rewriting surrounding text with authentic human cadence and zero robotic phrasing.",
     rightCallout:
-      "Powered by local Ollama Llama 3.2 — combining rewriting, grammar refinement, and live amber word-diff inspection.",
+      "Powered by the NVIDIA NIM API — combining rewriting, grammar refinement, and live amber word-diff inspection.",
   },
   {
     key: "paraphraser",
@@ -123,7 +123,7 @@ const ARSENAL_ITEMS = [
     stats: [
       { icon: FileText, label: "3 Lengths" },
       { icon: Layers, label: "Bullets" },
-      { icon: Cpu, label: "Ollama" },
+      { icon: Cpu, label: "NVIDIA NIM" },
       { icon: Zap, label: "Fast" },
     ],
   },
@@ -301,7 +301,7 @@ export default function Home() {
         >
           <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-500/10 px-3.5 py-1 font-mono text-[10px] uppercase tracking-[0.22em] text-amber-300">
             <span className="size-1.5 rounded-full bg-amber-400 shadow-[0_0_8px_#f59e0b]" />
-            Local Ollama Writing Engine
+            NVIDIA NIM API Writing Engine
           </div>
 
           <h1 className="hud-title text-3xl font-black leading-[1.12] sm:text-5xl lg:text-[54px]">
@@ -418,7 +418,7 @@ export default function Home() {
                 </h2>
                 <p className="hud-subtitle mt-4 max-w-md text-xs leading-relaxed sm:text-[13px]">
                   Develop your manuscripts, preserve exact citations, and refine every
-                  paragraph in a private, zero-latency local Ollama workspace.
+                  paragraph in a streamlined NVIDIA NIM writing workspace.
                 </p>
 
                 {/* Two Golden Circular Icon Badges (matches RISING STARS & LEVELS) */}
@@ -430,7 +430,7 @@ export default function Home() {
                     <span className="grid size-8 place-items-center rounded-full border border-amber-300/80 bg-gradient-to-b from-amber-400 to-amber-600 text-[#050507] shadow-[0_0_16px_rgba(245,158,11,0.55)] transition-transform group-hover:scale-110">
                       <Cpu className="size-4" />
                     </span>
-                    <span>LOCAL OLLAMA</span>
+                    <span>NVIDIA NIM</span>
                   </Link>
 
                   <Link
@@ -712,7 +712,7 @@ export default function Home() {
           FOOTER BAR (Matches video 00:17 bottom rail)
           ===================================================================== */}
       <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-white/12 px-6 py-5 font-mono text-[10px] uppercase tracking-[0.18em] text-zinc-500 sm:px-8">
-        <p>2026 HUMANFLOW AI &bull; LOCAL OLLAMA &bull; WRITING STUDIO</p>
+        <p>2026 HUMANFLOW AI &bull; NVIDIA NIM &bull; WRITING STUDIO</p>
         <div className="flex items-center gap-3">
           <span className="hidden text-zinc-400 sm:inline">QUICK TOOLS</span>
           <div className="flex items-center gap-1.5">

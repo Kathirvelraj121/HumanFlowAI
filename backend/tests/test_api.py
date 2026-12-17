@@ -27,25 +27,29 @@ def test_removed_grammar_and_model_status_routes(client):
     assert client.get(f"{API}/models").status_code == 404
 
 
-def test_ollama_completion_uses_local_chat_api(client, monkeypatch):
+def test_nvidia_completion_sends_bearer_api_key_and_retries_json_mode(client, monkeypatch):
     from config import get_settings
-    from services import ollama_writing
+    from services import nvidia_writing
 
     settings = get_settings()
-    monkeypatch.setattr(settings, "ollama_base_url", "http://localhost:11434")
-    monkeypatch.setattr(settings, "ollama_model", "llama3.2:latest")
-    request_data = {}
+    monkeypatch.setattr(settings, "nvidia_base_url", "https://integrate.api.nvidia.com/v1")
+    monkeypatch.setattr(settings, "nvidia_api_key", "nvapi-test-key")
+    monkeypatch.setattr(settings, "nvidia_model", "qwen/qwen4-35b-a3b")
+    monkeypatch.setattr(settings, "nvidia_max_tokens", 4096)
+    requests_sent = []
 
     class FakeResponse:
-        status_code = 200
-        is_error = False
+        def __init__(self, status_code=200, content="NVIDIA response."):
+            self.status_code = status_code
+            self.is_error = status_code >= 400
+            self._content = content
 
         def json(self):
-            return {"message": {"content": "Ollama response."}}
+            return {"choices": [{"message": {"content": self._content}}]}
 
     class FakeClient:
         def __init__(self, *, timeout):
-            assert timeout == 600
+            assert timeout == 180.0
 
         def __enter__(self):
             return self
@@ -53,33 +57,58 @@ def test_ollama_completion_uses_local_chat_api(client, monkeypatch):
         def __exit__(self, *_args):
             return None
 
-        def post(self, url, *, json):
-            request_data.update(url=url, body=json)
+        def post(self, url, *, json, headers=None):
+            requests_sent.append({"url": url, "body": json, "headers": headers})
+            if json.get("response_format") == {"type": "json_object"}:
+                return FakeResponse(status_code=400)
             return FakeResponse()
 
-    monkeypatch.setattr(ollama_writing.httpx, "Client", FakeClient)
-    assert ollama_writing._complete("System prompt", "User text") == "Ollama response."
-    assert request_data["url"] == "http://localhost:11434/api/chat"
-    assert request_data["body"] == {
-        "model": "llama3.2:latest",
+    monkeypatch.setattr(nvidia_writing.httpx, "Client", FakeClient)
+    assert nvidia_writing._complete("System prompt", "User text") == "NVIDIA response."
+    assert requests_sent[0]["url"] == "https://integrate.api.nvidia.com/v1/chat/completions"
+    assert requests_sent[0]["headers"] == {
+        "Authorization": "Bearer nvapi-test-key",
+        "Accept": "application/json",
+    }
+    assert requests_sent[0]["body"] == {
+        "model": "qwen/qwen4-35b-a3b",
         "messages": [
             {"role": "system", "content": "System prompt"},
             {"role": "user", "content": "User text"},
         ],
+        "temperature": 0.4,
+        "max_tokens": 4096,
         "stream": False,
-        "keep_alive": "10m",
-        "options": {"temperature": 0.4},
     }
-    assert ollama_writing._complete("JSON system", "JSON user", json_mode=True) == "Ollama response."
-    assert request_data["body"]["format"] == "json"
-    assert request_data["body"]["options"]["temperature"] == 0.1
+    assert nvidia_writing._complete("JSON system", "JSON user", json_mode=True) == "NVIDIA response."
+    assert requests_sent[1]["body"]["response_format"] == {"type": "json_object"}
+    assert requests_sent[1]["body"]["temperature"] == 0.1
+    assert "response_format" not in requests_sent[2]["body"]
 
 
-def test_ollama_connection_error_is_actionable(client, monkeypatch):
+def test_nvidia_missing_api_key_is_actionable(client, monkeypatch):
     from config import get_settings
-    from services import ollama_writing
 
-    monkeypatch.setattr(get_settings(), "ollama_model", "llama3.2:latest")
+    settings = get_settings()
+    monkeypatch.setattr(settings, "nvidia_api_key", None)
+
+    response = client.post(f"{API}/humanize", json={"text": "Test this sentence."})
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "model_unavailable"
+    assert "NVIDIA_API_KEY" in response.json()["error"]["message"]
+
+
+def test_nvidia_auth_error_is_actionable(client, monkeypatch):
+    from config import get_settings
+    from services import nvidia_writing
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "nvidia_api_key", "nvapi-bad-key")
+
+    class FakeResponse:
+        status_code = 401
+        is_error = True
+
     class FakeClient:
         def __init__(self, *, timeout):
             pass
@@ -91,21 +120,23 @@ def test_ollama_connection_error_is_actionable(client, monkeypatch):
             return None
 
         def post(self, *_args, **_kwargs):
-            raise ollama_writing.httpx.ConnectError("refused")
+            return FakeResponse()
 
-    monkeypatch.setattr(ollama_writing.httpx, "Client", FakeClient)
+    monkeypatch.setattr(nvidia_writing.httpx, "Client", FakeClient)
     response = client.post(f"{API}/paraphrase", json={"text": "Please paraphrase this."})
 
-    assert response.status_code == 502
-    assert response.json()["error"]["code"] == "external_service_error"
-    assert "Start the local Ollama service" in response.json()["error"]["message"]
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "model_unavailable"
+    assert "NVIDIA_API_KEY" in response.json()["error"]["message"]
 
 
-def test_ollama_unknown_model_error_is_actionable(client, monkeypatch):
+def test_nvidia_unknown_model_error_is_actionable(client, monkeypatch):
     from config import get_settings
-    from services import ollama_writing
+    from services import nvidia_writing
 
-    monkeypatch.setattr(get_settings(), "ollama_model", "missing-model")
+    settings = get_settings()
+    monkeypatch.setattr(settings, "nvidia_api_key", "nvapi-test-key")
+    monkeypatch.setattr(settings, "nvidia_model", "missing/model")
 
     class FakeResponse:
         status_code = 404
@@ -124,17 +155,17 @@ def test_ollama_unknown_model_error_is_actionable(client, monkeypatch):
         def post(self, *_args, **_kwargs):
             return FakeResponse()
 
-    monkeypatch.setattr(ollama_writing.httpx, "Client", FakeClient)
+    monkeypatch.setattr(nvidia_writing.httpx, "Client", FakeClient)
     response = client.post(f"{API}/humanize", json={"text": "Test this sentence."})
 
     assert response.status_code == 503
     assert response.json()["error"]["code"] == "model_unavailable"
-    assert "ollama pull missing-model" in response.json()["error"]["message"]
+    assert "missing/model" in response.json()["error"]["message"]
 
 
-def test_ollama_writing_pipeline_returns_human_score(client, monkeypatch):
+def test_nvidia_writing_pipeline_returns_human_score(client, monkeypatch):
     from config import get_settings
-    from services import ollama_writing
+    from services import nvidia_writing
 
     calls = []
 
@@ -147,7 +178,7 @@ def test_ollama_writing_pipeline_returns_human_score(client, monkeypatch):
         assert "First sentence. Second sentence." in user_prompt
         return "Generated output."
 
-    monkeypatch.setattr(ollama_writing, "_complete", fake_complete)
+    monkeypatch.setattr(nvidia_writing, "_complete", fake_complete)
     response = client.post(f"{API}/paraphrase", json={
         "text": "First sentence. Second sentence.",
         "save": False,
@@ -155,16 +186,15 @@ def test_ollama_writing_pipeline_returns_human_score(client, monkeypatch):
 
     assert response.status_code == 200, response.text
     assert response.json()["output"] == "Corrected output."
-    assert response.json()["engine"] == "ollama"
-    assert response.json()["model"] == get_settings().ollama_model
+    assert response.json()["engine"] == "nvidia"
+    assert response.json()["model"] == get_settings().nvidia_model
     assert response.json()["human_score"] == 91
     assert len(calls) == 2
-    assert "perceived naturalness" in calls[1][0]
-    assert "First sentence. Second sentence." in calls[0][1]
 
 
-def test_ollama_humanizer_and_other_writing_tools(client, monkeypatch):
-    from services import ollama_writing
+def test_nvidia_humanizer_and_other_writing_tools(client, monkeypatch):
+    from config import get_settings
+    from services import nvidia_writing
 
     calls = []
 
@@ -180,7 +210,7 @@ def test_ollama_humanizer_and_other_writing_tools(client, monkeypatch):
         assert "close to the source length" in system_prompt
         return '{"rewritten_text":"Restate this sentence. __HUMANWRITE_KEEP_0__","human_score":85}'
 
-    monkeypatch.setattr(ollama_writing, "_complete", fake_complete)
+    monkeypatch.setattr(nvidia_writing, "_complete", fake_complete)
     bypass = "Keep this sentence exactly."
     humanized = client.post(f"{API}/humanize", json={
         "text": f"Rewrite this sentence. {bypass}",
@@ -189,13 +219,14 @@ def test_ollama_humanizer_and_other_writing_tools(client, monkeypatch):
     })
     assert humanized.status_code == 200, humanized.text
     assert humanized.json()["output"] == f"Restate this sentence. {bypass}"
-    assert humanized.json()["engine"] == "ollama"
+    assert humanized.json()["engine"] == "nvidia"
+    assert humanized.json()["model"] == get_settings().nvidia_model
     assert humanized.json()["human_score"] == 85
     assert len(calls) == 1
     assert humanized.json()["duration_ms"] >= 15
     assert humanized.json()["stats_after"]["sentences"] == 2
 
-    monkeypatch.setattr(ollama_writing, "_run_pipeline", lambda _system, _text: ("Paraphrased output.", 80))
+    monkeypatch.setattr(nvidia_writing, "_run_pipeline", lambda _system, _text: ("Paraphrased output.", 80))
     paraphrased = client.post(f"{API}/paraphrase", json={"text": "Original wording."})
     summarized = client.post(f"{API}/summarize", json={"text": "Long source text.", "format": "bullets", "save": False})
     assert paraphrased.status_code == summarized.status_code == 200
@@ -203,19 +234,19 @@ def test_ollama_humanizer_and_other_writing_tools(client, monkeypatch):
     assert paraphrased.json()["document_id"]
     assert client.get(f"{API}/history/{paraphrased.json()['document_id']}").json()["tool"] == "paraphraser"
     assert summarized.json()["output"] == "Paraphrased output."
-    assert client.get(f"{API}/settings").json().get("ollama_model") is None
+    assert client.get(f"{API}/settings").json().get("nvidia_model") is None
     assert "human_score" not in client.get(f"{API}/settings").json()
 
 
-def test_ollama_sentence_split_preserves_paragraph_boundaries():
-    from services.ollama_writing import _sentence_split
+def test_nvidia_sentence_split_preserves_paragraph_boundaries():
+    from services.nvidia_writing import _sentence_split
 
     text = "First sentence.  Second sentence.\n\nThird sentence."
 
     assert _sentence_split(text) == "First sentence. Second sentence.\n\nThird sentence."
 
 
-def test_humanizer_all_bypassed_skips_ollama_and_score(client, monkeypatch):
+def test_humanizer_all_bypassed_skips_nvidia_and_score(client, monkeypatch):
     text = "Keep this whole sentence."
     response = client.post(f"{API}/humanize", json={"text": text, "bypass_sentences": [text], "save": False})
     assert response.status_code == 200, response.text
@@ -224,7 +255,7 @@ def test_humanizer_all_bypassed_skips_ollama_and_score(client, monkeypatch):
     assert response.json()["human_score"] is None
 
 
-def test_humanizer_pass_through_skips_ollama_and_preserves_input(client, monkeypatch):
+def test_humanizer_pass_through_skips_nvidia_and_preserves_input(client, monkeypatch):
     text = "Keep this text exactly!\n\nDo not rewrite it."
 
     response = client.post(f"{API}/humanize", json={
@@ -241,10 +272,10 @@ def test_humanizer_pass_through_skips_ollama_and_preserves_input(client, monkeyp
 
 
 def test_humanizer_bypasses_sentence_before_lowercase_following_sentence(client, monkeypatch):
-    from services import ollama_writing
+    from services import nvidia_writing
 
     monkeypatch.setattr(
-        ollama_writing,
+        nvidia_writing,
         "_humanize_and_score",
         lambda _system, prompt: (
             prompt.replace("Rewrite the first sentence.", "Restate the first sentence."),
@@ -355,7 +386,7 @@ def test_crossref_reference_search_returns_requested_formatted_results(client, m
 
 def test_crossref_references_can_include_english_metadata_translations(client, monkeypatch):
     import json
-    from services import citation_service, ollama_writing
+    from services import citation_service, nvidia_writing
 
     results = [
         {
@@ -370,15 +401,15 @@ def test_crossref_references_can_include_english_metadata_translations(client, m
     ]
     monkeypatch.setattr(citation_service, "search", lambda *_args, **_kwargs: results)
 
-    def fake_complete(system_prompt, user_prompt):
+    def fake_complete(system_prompt, user_prompt, **_kwargs):
         assert "Translate each supplied scholarly metadata field into English." in system_prompt
         fields = json.loads(user_prompt)
-        return json.dumps({
+        return "```json\n" + json.dumps({
             index: {field: "Scientific Journal" for field in values}
             for index, values in fields.items()
-        })
+        }) + "\n```"
 
-    monkeypatch.setattr(ollama_writing, "_complete", fake_complete)
+    monkeypatch.setattr(nvidia_writing, "_complete", fake_complete)
     response = client.post(f"{API}/references/search", json={
         "text": "A research topic",
         "translate_to_english": True,
@@ -392,7 +423,7 @@ def test_crossref_references_can_include_english_metadata_translations(client, m
 
 
 def test_crossref_references_still_return_when_local_translation_is_unavailable(client, monkeypatch):
-    from services import citation_service, ollama_writing
+    from services import citation_service, nvidia_writing
 
     results = [
         {
@@ -408,11 +439,11 @@ def test_crossref_references_still_return_when_local_translation_is_unavailable(
     monkeypatch.setattr(citation_service, "search", lambda *_args, **_kwargs: results)
 
     def fail_translation(*_args, **_kwargs):
-        from middleware.exception import ExternalServiceError
+        from middleware.exception import ModelUnavailableError
 
-        raise ExternalServiceError("Could not reach Ollama. Start the local service.")
+        raise ModelUnavailableError("NVIDIA API key is not configured. Set NVIDIA_API_KEY in backend/.env.")
 
-    monkeypatch.setattr(ollama_writing, "_complete", fail_translation)
+    monkeypatch.setattr(nvidia_writing, "_complete", fail_translation)
     response = client.post(f"{API}/references/search", json={
         "text": "A research topic",
         "translate_to_english": True,
@@ -422,7 +453,7 @@ def test_crossref_references_still_return_when_local_translation_is_unavailable(
     assert response.status_code == 200, response.text
     body = response.json()
     assert len(body["references"]) == 10
-    assert "Ollama" in body["translation_warning"]
+    assert "NVIDIA" in body["translation_warning"]
     assert "Научный журнал" in body["references"][0]["citation"]
 
 

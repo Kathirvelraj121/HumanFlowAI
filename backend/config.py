@@ -45,8 +45,12 @@ class Settings(BaseSettings):
     crossref_url: str = "https://api.crossref.org"
     crossref_mailto: str | None = None  # polite-pool contact address
     http_timeout: float = 15.0
-    ollama_base_url: str = "http://127.0.0.1:11434"
-    ollama_model: str = "llama3.2:latest"
+
+    # ── NVIDIA NIM API ─────────────────────────────────────────────────────
+    nvidia_base_url: str = "https://integrate.api.nvidia.com/v1"
+    nvidia_api_key: str | None = None
+    nvidia_model: str = "qwen/qwen4-35b-a3b"
+    nvidia_max_tokens: int = 4096
 
     # ── Limits ─────────────────────────────────────────────────────────────
     max_input_chars: int = 20_000

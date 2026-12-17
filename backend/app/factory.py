@@ -34,7 +34,7 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title=f"{settings.app_name} API",
         version=settings.app_version,
-        description="OpenAI writing tools, Crossref references, citation generation, document history, and file export.",
+        description="NVIDIA NIM API writing tools, Crossref references, citation generation, document history, and file export.",
         docs_url=f"{settings.api_prefix}/docs",
         redoc_url=f"{settings.api_prefix}/redoc",
         openapi_url=f"{settings.api_prefix}/openapi.json",

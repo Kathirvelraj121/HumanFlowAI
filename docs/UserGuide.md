@@ -1,6 +1,6 @@
 # User guide
 
-HumanWrite AI provides locally powered Ollama text tools and Crossref-powered citation tools. Ollama must be running with the configured model pulled to use the Humanizer, Paraphraser, and Summarizer. Crossref search needs no separate API key.
+HumanWrite AI provides NVIDIA NIM API-powered text tools and Crossref-powered citation tools. Set `NVIDIA_API_KEY` in `backend/.env` to use the Humanizer, Paraphraser, and Summarizer. Crossref search needs no separate API key.
 
 ## Getting around
 
@@ -12,7 +12,7 @@ HumanWrite AI provides locally powered Ollama text tools and Crossref-powered ci
 
 ## Humanizer
 
-Paste or type text, choose a tone and rewrite strength, then run Humanizer. It favors familiar wording over unnecessary jargon, while keeping technical terms when changing them could affect accuracy. It also aims to retain the writer's voice rather than making every sentence sound perfectly polished. Facts, names, dates, quotes, arguments, and citations are kept intact. The local pipeline rewrites the text with Ollama, checks grammar, and returns a naturalness score from 0 to 100 in the API response; the score is not displayed in the UI. To preserve a sentence exactly, select the complete sentence in the input and choose **Keep selection** before running. The selected sentence is passed through unchanged while the remaining text is rewritten. Turn on **Pass through unchanged** to skip processing for the entire input. If every sentence is marked to keep, no Ollama request is made.
+Paste or type text, choose a tone and rewrite strength, then run Humanizer. It favors familiar wording over unnecessary jargon, while keeping technical terms when changing them could affect accuracy. It also aims to retain the writer's voice rather than making every sentence sound perfectly polished. Facts, names, dates, quotes, arguments, and citations are kept intact. The pipeline rewrites the text via the NVIDIA NIM API, checks grammar, and returns a naturalness score from 0 to 100 in the API response; the score is not displayed in the UI. To preserve a sentence exactly, select the complete sentence in the input and choose **Keep selection** before running. The selected sentence is passed through unchanged while the remaining text is rewritten. Turn on **Pass through unchanged** to skip processing for the entire input. If every sentence is marked to keep, no NVIDIA API request is made.
 
 ## Paraphraser and Summarizer
 

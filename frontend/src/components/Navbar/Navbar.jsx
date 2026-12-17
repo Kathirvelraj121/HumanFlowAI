@@ -48,7 +48,7 @@ function ServerBeacon() {
   const tip = !data
     ? "Connecting to HumanFlow local API…"
     : online
-      ? "Local API & Ollama pipeline online"
+      ? "Backend & NVIDIA NIM API pipeline online"
       : `API status: ${data.status}`;
 
   return (

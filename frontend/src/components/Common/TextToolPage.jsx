@@ -288,7 +288,7 @@ export function TextToolPage({ toolKey }) {
                 value={output}
                 onChange={(event) => setOutput(event.target.value)}
                 readOnly={!output}
-                placeholder={mutation.isPending ? "Processing through local Ollama…" : "Your transformed output will appear here."}
+                placeholder={mutation.isPending ? "Processing through NVIDIA NIM API…" : "Your transformed output will appear here."}
                 className={cn("min-h-[340px] resize-y", !output && "text-zinc-500")}
                 aria-label="Output text"
               />

@@ -61,7 +61,7 @@ class WritingToolResponse(BaseModel):
     output: str
     stats_before: TextStats
     stats_after: TextStats
-    engine: str = "ollama"
+    engine: str = "nvidia"
     human_score: float | None = Field(None, ge=0, le=100)
     model: str
     duration_ms: int

@@ -25,22 +25,30 @@ def test_empty_cors_origins_environment_value_is_allowed(monkeypatch):
     assert settings.cors_origins == []
 
 
-def test_ollama_settings_are_configurable_from_backend_environment(monkeypatch):
-    monkeypatch.setenv("OLLAMA_BASE_URL", "http://localhost:11434")
-    monkeypatch.setenv("OLLAMA_MODEL", "llama3:8b-instruct-q4_K_M")
+def test_nvidia_settings_are_configurable_from_backend_environment(monkeypatch):
+    monkeypatch.setenv("NVIDIA_BASE_URL", "https://integrate.api.nvidia.com/v1")
+    monkeypatch.setenv("NVIDIA_API_KEY", "nvapi-test-key")
+    monkeypatch.setenv("NVIDIA_MODEL", "qwen/qwen4-35b-a3b")
+    monkeypatch.setenv("NVIDIA_MAX_TOKENS", "2048")
 
     settings = Settings(_env_file=None)
 
-    assert settings.ollama_base_url == "http://localhost:11434"
-    assert settings.ollama_model == "llama3:8b-instruct-q4_K_M"
+    assert settings.nvidia_base_url == "https://integrate.api.nvidia.com/v1"
+    assert settings.nvidia_api_key == "nvapi-test-key"
+    assert settings.nvidia_model == "qwen/qwen4-35b-a3b"
+    assert settings.nvidia_max_tokens == 2048
 
 
-def test_ollama_defaults_to_llama3_2_latest(monkeypatch):
-    monkeypatch.delenv("OLLAMA_MODEL", raising=False)
+def test_nvidia_defaults_to_integrate_api_and_llama_3_3(monkeypatch):
+    monkeypatch.delenv("NVIDIA_BASE_URL", raising=False)
+    monkeypatch.delenv("NVIDIA_API_KEY", raising=False)
+    monkeypatch.delenv("NVIDIA_MODEL", raising=False)
 
     settings = Settings(_env_file=None)
 
-    assert settings.ollama_model == "llama3.2:latest"
+    assert settings.nvidia_base_url == "https://integrate.api.nvidia.com/v1"
+    assert settings.nvidia_api_key is None
+    assert settings.nvidia_model == "qwen/qwen4-35b-a3b"
 
 
 def test_crossref_settings_use_public_api_by_default():

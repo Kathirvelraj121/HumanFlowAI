@@ -7,16 +7,16 @@ export function EngineBadge({ engine, model, durationMs }) {
   if (!engine) return null;
   const isCloud = engine === "cloud";
   const isModel = engine === "model";
+  const isNvidia = engine === "nvidia";
   const isCrossref = engine === "crossref";
   const isSemanticScholar = engine === "semantic_scholar";
-  const isOllama = engine === "ollama";
   const isGoogleScholar = engine === "serpapi";
   const time = durationMs > 0 ? `${durationMs < 1000 ? `${durationMs} ms` : `${(durationMs / 1000).toFixed(1)} s`}` : null;
-  const variant = isCloud ? "success" : (isModel ? "accent" : "muted");
+  const variant = isCloud || isNvidia ? "success" : (isModel ? "accent" : "muted");
   const label = {
     cloud: `Cloud AI (${model || "model"})`,
     model: "AI model",
-    ollama: "Ollama",
+    nvidia: "NVIDIA NIM",
     gemini: "Gemini",
     openai: "OpenAI",
     openrouter: "OpenRouter",
@@ -26,7 +26,7 @@ export function EngineBadge({ engine, model, durationMs }) {
     manual: "Manual citation",
     bypass: "Passed through",
   }[engine] ?? "Previous engine";
-  const Icon = isCloud ? Cloud : (isModel ? Cpu : (isOllama ? Cpu : ((isGoogleScholar || isSemanticScholar) ? BookOpen : (isCrossref ? Globe : Zap))));
+  const Icon = (isCloud || isNvidia) ? Cloud : (isModel ? Cpu : ((isGoogleScholar || isSemanticScholar) ? BookOpen : (isCrossref ? Globe : Zap)));
 
   return (
     <Tooltip content={model}>
